@@ -17,7 +17,7 @@
   form { flex:1 1 320px; max-width:420px; background:#fff; padding:18px; border-radius:12px; box-shadow:0 2px 8px #0002; align-self:flex-start; }
   h2 { font-size:.95rem; margin:18px 0 0; color:var(--coklat); border-bottom:2px solid #eadfcf; padding-bottom:4px; }
   label { display:block; font-weight:600; margin:10px 0 4px; font-size:.85rem; }
-  input, textarea { width:100%; padding:9px; border:1px solid #bbb; border-radius:8px; font:inherit; font-size:.9rem; }
+  input, textarea, select { width:100%; padding:9px; border:1px solid #bbb; border-radius:8px; font:inherit; font-size:.9rem; }
   textarea { min-height:170px; resize:vertical; line-height:1.4; }
   .row { display:flex; gap:10px; }
   .row > div { flex:1; }
@@ -36,18 +36,14 @@
 <body>
 <header>
   <h1>📜 Generator Puisi Kelas 7F — Standar A4</h1>
-  <p>Setiap siswa 2 puisi = 2 halaman. Absen 1 → hal. 1–2, absen 2 → hal. 3–4, dst.</p>
+  <p>Pilih nama siswa. Nomor absen otomatis. Absen 1 → hal. 1–2, absen 2 → hal. 3–4, dst.</p>
 </header>
 <main>
   <form id="f" onsubmit="return false">
     <div class="row">
       <div>
-        <label for="nama">Nama Lengkap</label>
-        <input id="nama" value="Rizal Ramadhan" maxlength="40">
-      </div>
-      <div style="flex:0 0 80px">
-        <label for="absen">Absen</label>
-        <input id="absen" type="number" min="1" max="60" value="1">
+        <label for="nama">Nama Siswa</label>
+        <select id="nama"></select>
       </div>
       <div style="flex:0 0 70px">
         <label for="kelas">Kelas</label>
@@ -105,7 +101,20 @@ const BOX = { x1: 265, x2: 1135, y1: 290, y2: 1450 };
 const CX = (BOX.x1 + BOX.x2) / 2;
 const PAGE_Y = 1785;                   // nomor halaman: tengah bawah kertas
 
+const NAMA = [
+  "Amran Haidar Almairi Tsaqib","Anggun Deslita Maharani","Aqila Tria Aprilia","Aqilla Auliya",
+  "Arhab Aprelino Wardana","Arkis Almaqhvira Shanum","Aulia Halimatus Sa'diyah","Belgis Fatimatuz Zahra",
+  "Biyan Maulana Rahmatullah","Cintya Febriani Kusumawati","Dirga Inu Saputra","Dwi Purnomo",
+  "Elsa Vania Dewi","Fira Fazilla","Haq Qul Az-Dzikra","Khalifah Nusantara Masman",
+  "M Jazza El Aufa","M. Akmal Pradipta Putra","Makayla Anaya Humaera Margono","Malik Al Asytar",
+  "Muhammad Bima Pratama","Muhammad Zada Fadlullah","Nabila Hasna Amira","Nabizar Almer Koswara",
+  "Rakha Adis Safaraz","Resa Ramadhani","Reza Ramadhani","Riska Putri",
+  "Safeea Rizki Aprilianna","Safira Khairunnisa","Wahyu Rizky Ramadhan","Zahira Aqila Ramadhani"
+]; // urutan = nomor absen
+
 const $ = id => document.getElementById(id);
+NAMA.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; $('nama').appendChild(o); });
+const absenNo = () => $('nama').selectedIndex + 1;
 const cvs = [$('c1'), $('c2')];
 let ctx = null;
 const bg = new Image();
@@ -124,8 +133,8 @@ function wrapLine(text, maxW) {
 
 function drawPage(cv, judulRaw, isiRaw, halaman, guide) {
   ctx = cv.getContext('2d');
-  const nama = $('nama').value.trim() || 'Nama Lengkap';
-  const absen = $('absen').value.trim() || '-';
+  const nama = $('nama').value;
+  const absen = absenNo();
   const kelas = $('kelas').value;
   const judul = judulRaw.trim();
   const isi = isiRaw.replace(/\s+$/, '');
@@ -153,7 +162,11 @@ function drawPage(cv, judulRaw, isiRaw, halaman, guide) {
     for (const w of wrapLine(raw.trim(), maxW)) { items.push(w); poemH += lh; }
   }
   const gap1 = F_ISI * 1.0, ruleH = 3, gap2 = F_ISI * 1.8, gap3 = lh * 0.6;
-  const creditH = F_KARYA * 1.3;
+  ctx.font = `italic 400 ${F_KARYA}px ${FONT_ISI}`;
+  const creditTxt = `Karya: ${nama} (Kelas ${kelas}, Absen ${absen})`;
+  const cLines = ctx.measureText(creditTxt).width <= maxW ? [creditTxt] : [`Karya: ${nama}`, `(Kelas ${kelas}, Absen ${absen})`];
+  const clh = F_KARYA * 1.4;
+  const creditH = cLines.length * clh;
   const hasTitle = tLines.length > 0;
   const headH = hasTitle ? titleH + gap1 + ruleH + gap2 : 0;
   const total = headH + poemH + gap3 + creditH;
@@ -186,7 +199,7 @@ function drawPage(cv, judulRaw, isiRaw, halaman, guide) {
   y += gap3;
   ctx.fillStyle = '#6b4325';
   ctx.font = `italic 400 ${F_KARYA}px ${FONT_ISI}`;
-  ctx.fillText(`Karya: ${nama} (Kelas ${kelas}, Absen ${absen})`, CX, y);
+  cLines.forEach((l, i) => ctx.fillText(l, CX, y + i * clh));
 
   // nomor halaman: tengah bawah
   ctx.fillStyle = '#4a2c17';
@@ -205,13 +218,13 @@ function drawPage(cv, judulRaw, isiRaw, halaman, guide) {
 }
 
 function nomorHalaman() {
-  const a = Math.max(1, parseInt($('absen').value) || 1);
+  const a = absenNo();
   return [a * 2 - 1, a * 2];
 }
 
 function render(guide = false) {
   const [h1, h2] = nomorHalaman();
-  $('hal').textContent = `Absen ${$('absen').value || 1} → Halaman ${h1} dan ${h2}`;
+  $('hal').textContent = `Absen ${absenNo()} → Halaman ${h1} dan ${h2}`;
   $('lab1').textContent = `Halaman ${h1} — Puisi 1`;
   $('lab2').textContent = `Halaman ${h2} — Puisi 2`;
   const o1 = drawPage(cvs[0], $('judul1').value, $('isi1').value, h1, guide);
@@ -224,14 +237,14 @@ function render(guide = false) {
   } else warn.style.display = 'none';
 }
 
-['nama','absen','judul1','isi1','judul2','isi2'].forEach(id => $(id).addEventListener('input', () => render()));
+['nama','judul1','isi1','judul2','isi2'].forEach(id => $(id).addEventListener('input', () => render()));
 
 function camel(s) {
   return s.split(/[^A-Za-z0-9]+/).filter(Boolean)
     .map(w => w[0].toUpperCase() + w.slice(1)).join('');
 }
 function namaFile(judulId, ext, extra) {
-  const parts = [$('kelas').value, camel($('nama').value) || 'NamaSiswa', camel($(judulId).value) || 'JudulPuisi'];
+  const parts = [$('kelas').value, camel($('nama').value), camel($(judulId).value) || 'JudulPuisi'];
   if (extra) parts.push(extra);
   return parts.join('_') + '.' + ext;
 }
